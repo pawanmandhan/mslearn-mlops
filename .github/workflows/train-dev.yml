@@ -2,6 +2,12 @@ name: Train model in dev
 
 on:
   workflow_dispatch:
+  pull_request:
+    branches:
+      - main
+    paths:
+      - 'src/train-model-parameters.py'
+      - 'src/job.yml'
 
 permissions:
   contents: read
@@ -29,12 +35,14 @@ jobs:
         id: detect
         run: |
           RG_NAME=$(az group list --query "[?starts_with(name,'rg-ai300-l')].name | [0]" -o tsv)
+
           if [ -z "$RG_NAME" ]; then
             echo "No resource group starting with rg-ai300-l found." >&2
             exit 1
           fi
 
           WS_NAME=$(az ml workspace list --resource-group "$RG_NAME" --query "[?starts_with(name,'mlw-ai300-l')].name | [0]" -o tsv)
+
           if [ -z "$WS_NAME" ]; then
             echo "No workspace starting with mlw-ai300-l found in $RG_NAME." >&2
             exit 1
@@ -49,7 +57,9 @@ jobs:
         id: train
         run: |
           JOB_NAME="diabetes-train-dev-${{ github.run_id }}"
+
           echo "Running Azure ML job: $JOB_NAME"
+
           az ml job create \
             -f src/job.yml \
             --name "$JOB_NAME" \
@@ -84,8 +94,10 @@ jobs:
             const prNumber = context.payload.pull_request.number;
 
             let body = '✅ Dev training workflow completed.';
+
             if (acc || auc) {
               body += '\n\n**Dev evaluation metrics**';
+
               if (acc) body += `\n- Accuracy: ${acc}`;
               if (auc) body += `\n- AUC: ${auc}`;
             } else {
